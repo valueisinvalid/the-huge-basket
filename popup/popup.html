@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="tr">
+  <head>
+    <meta charset="UTF-8" />
+    <title>The Huge Basket</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <main class="card">
+      <header class="header">
+        <div class="brand">
+          <span class="logo mono" aria-hidden="true">HB</span>
+          <div class="brand-txt">
+            <h1 class="product-name">The Huge Basket</h1>
+            <p class="tagline" data-i18n="tagline_app"></p>
+          </div>
+        </div>
+        <button type="button" id="logoutBtn" class="link-btn ghost hidden" data-i18n-text="logout">
+          Çıkış
+        </button>
+      </header>
+
+      <details class="settings-compact">
+        <summary data-i18n="settings_summary"></summary>
+        <div class="setting-grid">
+          <label class="field-inline">
+            <span data-i18n="label_ui_lang"></span>
+            <select id="uiLangSelect">
+              <option value="auto" data-i18n-text="option_lang_auto"></option>
+              <option value="tr">Türkçe</option>
+              <option value="en">English</option>
+            </select>
+          </label>
+          <label class="check-label slim block">
+            <input type="checkbox" id="translateProductsCheckbox" />
+            <span data-i18n="label_translate_products"></span>
+          </label>
+          <label class="check-label slim block">
+          <input type="checkbox" id="autoCaptureCheckbox" checked />
+          <span><strong data-i18n="caption_auto_capture"></strong> —
+            <span data-i18n="caption_auto_capture_body"></span>
+          </span>
+          </label>
+        </div>
+      </details>
+
+      <!-- Giriş: JWT storage’a yazılır; API adresi lib/config.js + service worker ile aynı olmalı -->
+      <section id="authSection">
+        <h2 data-i18n="login_heading">Giriş</h2>
+        <form id="loginForm" class="form">
+          <label>
+            <span data-i18n="email">E-posta</span>
+            <input
+              id="email"
+              name="email"
+              type="email"
+              autocomplete="username"
+              required
+            />
+          </label>
+          <label>
+            <span data-i18n="password">Şifre</span>
+            <input
+              id="password"
+              name="password"
+              type="password"
+              autocomplete="current-password"
+              required
+            />
+          </label>
+          <button type="submit" class="primary" id="loginSubmit" data-i18n-text="login_submit"></button>
+          <p id="loginHint" class="hint">
+            <span data-i18n="login_hint_demo"></span>
+          </p>
+          <p id="loginMessage" class="message" aria-live="polite"></p>
+        </form>
+      </section>
+
+      <section id="dashboardSection" class="hidden">
+        <h2 class="dash-title" data-i18n="dash_title">Sepet</h2>
+        <div class="dash-toolbar">
+          <label class="basket-field tight">
+            <span data-i18n="label_basket">Sepet</span>
+            <select id="basketSelect" class="basket-select"></select>
+          </label>
+          <label class="basket-field tight fx-inline">
+            <span data-i18n="label_currency">Para birimi</span>
+            <select
+              id="fxPreferredCurrency"
+              class="basket-select fx-select"
+              aria-label="Birleşik toplam para birimi"
+            ></select>
+          </label>
+          <button type="button" id="newBasketBtn" class="basket-add-btn ico-only" title="Yeni sepet">
+            +
+          </button>
+        </div>
+        <div id="sessionStateSlot" class="fill-line">
+          <span data-i18n="session_fill">Doluluk</span>:
+          <strong id="fillRatio">0 / 50</strong>
+          <span class="dot-gap" aria-hidden="true"> · </span>
+          <span class="subtle-ok" data-i18n="session_open">Oturum açık</span>
+        </div>
+
+        <div class="totals-panel" aria-live="polite">
+          <div class="totals-compact">
+            <div class="totals-h" data-i18n="totals_heading"></div>
+            <div id="totalsByCurrency" class="totals-lines muted-strong"></div>
+            <div
+              id="totalsFxLine"
+              class="totals-fx muted-strong"
+              aria-live="polite"
+            ></div>
+          </div>
+          <button type="button" id="openBasketPageBtn" class="secondary-btn full" data-i18n-text="open_full_page"></button>
+        </div>
+
+        <h3 class="subheading" data-i18n="recent_heading"></h3>
+        <ul id="recentList" class="recent-list"></ul>
+        <p id="recentEmpty" class="hint" data-i18n="recent_empty"></p>
+      </section>
+    </main>
+
+    <script src="../lib/fx-rates.js"></script>
+    <script src="../lib/category-tags.js"></script>
+    <script src="../lib/i18n.js"></script>
+    <script src="popup.js"></script>
+  </body>
+</html>

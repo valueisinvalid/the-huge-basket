@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="tr">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Huge Basket — Sepetim</title>
+    <link rel="stylesheet" href="basket.css" />
+  </head>
+  <body>
+    <main class="wrap">
+      <header class="head">
+        <div>
+          <h1>Huge Basket sepetim</h1>
+          <p class="subtitle">
+            Aşağıdaki liste bu tarayıcıda saklanır. Fiyatlar sayfa gövdesinden
+            sezgisel olarak çıkarılır ve yalnızca özet olarak gösterilir; tutarların
+            mağaza kasasıyla birebir aynı olacağı garanti değildir.
+          </p>
+        </div>
+        <button type="button" id="reloadBtn" class="ghost-btn">Yenile</button>
+      </header>
+
+      <section aria-label="Özet">
+        <div id="sumBox" class="sum-box"></div>
+        <div
+          id="chartSectionPage"
+          class="chart-section-page hidden"
+          aria-live="polite"
+        >
+          <div id="chartTitlePage" class="chart-h"></div>
+          <div class="chart-body">
+            <canvas id="categoryDonutPage" width="136" height="136"></canvas>
+            <ul id="categoryLegendPage" class="chart-legend"></ul>
+          </div>
+          <div id="chartHintPage" class="chart-hint muted"></div>
+        </div>
+      </section>
+
+      <section aria-label="Kalemler">
+        <div class="trip-toolbar">
+          <label class="trip-field">
+            Görünen sepet
+            <select id="basketPageSelect" class="trip-select"></select>
+          </label>
+          <label class="trip-field">
+            Özet döviz
+            <select
+              id="fxPreferredCurrencyPage"
+              class="trip-select"
+              aria-label="Birleşik toplam para birimi"
+            ></select>
+          </label>
+          <button type="button" id="basketPageNewBtn" class="trip-new">
+            + Yeni sepet
+          </button>
+        </div>
+        <div class="toolbar">
+          <span id="itemCountLabel" class="muted">0 kalem</span>
+        </div>
+        <div id="cards" class="cards"></div>
+        <p id="emptyHint" class="empty hidden">
+          Henüz Huge Basket içinde kaleminiz yok. Bir mağaza sayfasında eklentin
+          yüzen düğmesini kullanın ya da uyumlu sitedeki sepet aksiyonunu deneyin.
+        </p>
+      </section>
+    </main>
+    <script src="../lib/fx-rates.js"></script>
+    <script src="../lib/category-tags.js"></script>
+    <script src="../lib/i18n.js"></script>
+    <script src="basket.js"></script>
+  </body>
+</html>

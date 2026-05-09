@@ -1,0 +1,26 @@
+/**
+ * Host elemanı sayfa akışını bozmaz; gerçek UI Shadow DOM içinde stillenir.
+ * Burada sadece kök konumlandırma ve z-index için minimal bir çerçeve vardır.
+ */
+/**
+ * ÖNEMLI: Shadow içindeki düğümler `#thb-basket-host *` ile stillenemez; `*` sadece light DOM
+ * alt elemanlarını seçer. Bu yüzden host’ta pointer-events: none bırakılırsa tıklama sayfaya
+ * “delinir” — alttaki sitedeki Sepete Ekle gibi butonlar tetiklenir, eklenti ise hiç çalışmaz.
+ */
+#thb-basket-host {
+  all: initial;
+  position: fixed;
+  right: 20px;
+  bottom: 24px;
+  z-index: 2147483646;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, sans-serif;
+  pointer-events: auto;
+  /** Gölge içeriği host kutusunu bazı motorlarda genişletmez; küçük de olsa garanti hit alanı */
+  min-width: 200px;
+  min-height: 56px;
+  display: flex;
+  justify-content: flex-end;
+  align-items: flex-end;
+  flex-direction: column;
+}
+
