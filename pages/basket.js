@@ -64,6 +64,117 @@ function describeItemPrice(it) {
   return "—";
 }
 
+function thbDjb2Hex(s) {
+  let h = 5381;
+  const t = String(s || "");
+  for (let i = 0; i < t.length; i += 1) {
+    h = (h * 33) ^ t.charCodeAt(i);
+  }
+  return (h >>> 0).toString(16);
+}
+
+/**
+ * @param {Record<string, any>} prev
+ * @param {Record<string, any>} next
+ * @param {string} sourceUrl
+ */
+function buildAnonEditRecord(prev, next, sourceUrl) {
+  let domain = "";
+  try {
+    domain = new URL(String(sourceUrl || "")).hostname.slice(0, 120);
+  } catch (_e) {
+    domain = "";
+  }
+  const urlHash = thbDjb2Hex(String(sourceUrl || ""));
+  /** @type {Record<string, unknown>} */
+  const edits = {};
+  const t0 = String(prev.title || "");
+  const t1 = String(next.title || "");
+  if (t0 !== t1) {
+    edits.title = {
+      aLen: t0.length,
+      bLen: t1.length,
+      aH: thbDjb2Hex(t0),
+      bH: thbDjb2Hex(t1),
+    };
+  }
+  const d0 = String(prev.description || "");
+  const d1 = String(next.description || "");
+  if (d0 !== d1) {
+    edits.description = {
+      aLen: d0.length,
+      bLen: d1.length,
+      aH: thbDjb2Hex(d0),
+      bH: thbDjb2Hex(d1),
+    };
+  }
+  const p0 = Array.isArray(prev.tags) ? prev.tags.join(",") : "";
+  const p1 = Array.isArray(next.tags) ? next.tags.join(",") : "";
+  if (p0 !== p1) {
+    edits.tags = {
+      aLen: p0.length,
+      bLen: p1.length,
+      aH: thbDjb2Hex(p0),
+      bH: thbDjb2Hex(p1),
+    };
+  }
+  const pa = prev.priceAmount;
+  const na = next.priceAmount;
+  const c0 = String(prev.currency || "").toUpperCase();
+  const c1 = String(next.currency || "").toUpperCase();
+  if (pa !== na || c0 !== c1) {
+    edits.price = { amountChanged: pa !== na, currencyChanged: c0 !== c1 };
+  }
+  return { domain, urlHash, itemId: String(next.id || ""), edits };
+}
+
+/**
+ * @param {string} basketId
+ * @param {string} itemId
+ * @param {Record<string, any>} patch
+ * @param {Record<string, any>} prevRow
+ * @param {() => void} onDone
+ */
+function persistItemPatch(basketId, itemId, patch, prevRow, onDone) {
+  chrome.storage.local.get([STORAGE.ITEMS_BY_BASKET], (snap) => {
+    const mapRaw =
+      snap[STORAGE.ITEMS_BY_BASKET] &&
+      typeof snap[STORAGE.ITEMS_BY_BASKET] === "object" &&
+      !Array.isArray(snap[STORAGE.ITEMS_BY_BASKET])
+        ? /** @type {Record<string, any[]>}*/ snap[STORAGE.ITEMS_BY_BASKET]
+        : {};
+    const clone = {};
+    Object.keys(mapRaw).forEach((k) => {
+      clone[k] = Array.isArray(mapRaw[k]) ? mapRaw[k].slice() : [];
+    });
+    const list = Array.isArray(clone[basketId]) ? clone[basketId] : [];
+    const idx = list.findIndex((r) => String(r.id) === String(itemId));
+    if (idx === -1) {
+      if (typeof onDone === "function") onDone();
+      return;
+    }
+    const updated = { ...list[idx], ...patch };
+    list[idx] = updated;
+    clone[basketId] = list;
+
+    const rec = buildAnonEditRecord(prevRow, updated, prevRow.sourceUrl || "");
+    if (rec.edits && Object.keys(rec.edits).length > 0) {
+      try {
+        chrome.runtime.sendMessage(
+          { type: "THB_LOG_ITEM_EDIT", record: rec },
+          () => void chrome.runtime.lastError,
+        );
+      } catch (_e) {
+        /* ignore */
+      }
+    }
+
+    chrome.storage.local.set({ [STORAGE.ITEMS_BY_BASKET]: clone }, () => {
+      if (typeof onDone === "function") onDone();
+    });
+  });
+}
+
 function thbFormatStoredDescription(it) {
   const s = String(it && it.description ? it.description : "")
     .replace(/\s+/g, " ")
@@ -591,6 +702,116 @@ function render() {
         if (descBlock) meta.appendChild(descEl);
         meta.appendChild(row);
         meta.appendChild(dateLine);
+
+        if (it.thbReconcilePending) {
+          const rs = document.createElement("div");
+          rs.className = "reconcile-strip";
+          rs.textContent = "Arka planda veri senkronize ediliyor…";
+          meta.appendChild(rs);
+        }
+
+        const prevSnap = { ...it };
+
+        const editBox = document.createElement("div");
+        editBox.className = "card-edit";
+
+        const labTit = document.createElement("label");
+        labTit.textContent = "Başlık";
+        const titIn = document.createElement("input");
+        titIn.type = "text";
+        titIn.value = it.title || "";
+        labTit.appendChild(titIn);
+
+        const labDesc = document.createElement("label");
+        labDesc.textContent = "Açıklama";
+        const descTa = document.createElement("textarea");
+        descTa.value =
+          it.description != null && String(it.description).trim()
+            ? String(it.description).replace(/\s+/g, " ").trim()
+            : descBlock || "";
+        labDesc.appendChild(descTa);
+
+        const labTag = document.createElement("label");
+        labTag.textContent = "Kategori etiketi";
+        const tagSel = document.createElement("select");
+        const tagKeys =
+          typeof THB_TAG_LABELS_TR === "object" && THB_TAG_LABELS_TR
+            ? Object.keys(THB_TAG_LABELS_TR)
+            : ["genel"];
+        const curTag =
+          Array.isArray(it.tags) && it.tags.length ? String(it.tags[0]) : "genel";
+        for (let ti = 0; ti < tagKeys.length; ti += 1) {
+          const op = document.createElement("option");
+          op.value = tagKeys[ti];
+          op.textContent =
+            (THB_TAG_LABELS_TR && THB_TAG_LABELS_TR[tagKeys[ti]]) || tagKeys[ti];
+          tagSel.appendChild(op);
+        }
+        if (tagKeys.indexOf(curTag) !== -1) tagSel.value = curTag;
+        else tagSel.value = "genel";
+        labTag.appendChild(tagSel);
+
+        const rowPrice = document.createElement("div");
+        rowPrice.className = "card-edit-row2";
+        const labAmt = document.createElement("label");
+        labAmt.textContent = "Tutar (sayı)";
+        const amtIn = document.createElement("input");
+        amtIn.type = "number";
+        amtIn.step = "any";
+        amtIn.placeholder = "ör. 49.99";
+        if (typeof it.priceAmount === "number" && Number.isFinite(it.priceAmount)) {
+          amtIn.value = String(it.priceAmount);
+        }
+        labAmt.appendChild(amtIn);
+        const labCur = document.createElement("label");
+        labCur.textContent = "Para (ISO)";
+        const curIn = document.createElement("input");
+        curIn.type = "text";
+        curIn.maxLength = 3;
+        curIn.placeholder = "TRY";
+        curIn.value = it.currency ? String(it.currency).toUpperCase().slice(0, 3) : "";
+        labCur.appendChild(curIn);
+        rowPrice.appendChild(labAmt);
+        rowPrice.appendChild(labCur);
+
+        const act = document.createElement("div");
+        act.className = "card-edit-actions";
+        const saveBtn = document.createElement("button");
+        saveBtn.type = "button";
+        saveBtn.className = "save-edit-btn";
+        saveBtn.textContent = "Kaydet";
+        saveBtn.addEventListener("click", () => {
+          const rawAmt = amtIn.value.trim();
+          const amt = rawAmt === "" ? NaN : Number.parseFloat(rawAmt);
+          const curU = curIn.value.trim().toUpperCase();
+          /** @type {Record<string, any>} */
+          const patch = {
+            title: titIn.value.replace(/\s+/g, " ").trim().slice(0, 500),
+            description: descTa.value.replace(/\s+/g, " ").trim().slice(0, 920),
+            tags: [tagSel.value],
+          };
+          if (Number.isFinite(amt) && /^[A-Z]{3}$/.test(curU)) {
+            const rounded = Math.round(amt * 100) / 100;
+            patch.priceAmount = rounded;
+            patch.currency = curU;
+            patch.priceLabel = formatMoneyTry(rounded, curU);
+          }
+          persistItemPatch(
+            activeId,
+            String(it.id),
+            patch,
+            prevSnap,
+            render,
+          );
+        });
+        act.appendChild(saveBtn);
+
+        editBox.appendChild(labTit);
+        editBox.appendChild(labDesc);
+        editBox.appendChild(labTag);
+        editBox.appendChild(rowPrice);
+        editBox.appendChild(act);
+        meta.appendChild(editBox);
 
         const footer = document.createElement("div");
         footer.className = "card-footer split";

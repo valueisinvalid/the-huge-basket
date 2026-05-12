@@ -1,0 +1,35 @@
+{
+  "id": "002-amazon-url-elektronik-tag",
+  "description": "guessTag routes amazon hostname to elektronik (heuristic)",
+  "request": {
+    "url": "https://www.amazon.com/dp/B0EVAL0000",
+    "pageTitle": "Eval Gadget Title",
+    "pageText": "No price on this stub page.",
+    "pageDescription": "",
+    "semanticJsonLdSnippet": "",
+    "candidateImages": [],
+    "collectedAt": "2026-01-01T12:00:00.000Z",
+    "basketId": "default",
+    "clientEntryId": "eval-002-amz",
+    "locale": "en",
+    "capture": {
+      "tierA": {
+        "url": "https://www.amazon.com/dp/B0EVAL0000",
+        "documentTitle": "Eval Gadget Title",
+        "visibleTextSample": "No price on this stub page.",
+        "jsonLdJoined": "",
+        "candidateImages": [],
+        "collectedAt": "2026-01-01T12:00:00.000Z"
+      },
+      "tierBHtml": null,
+      "networkCandidates": []
+    }
+  },
+  "golden": {
+    "product": {
+      "title": "Eval Gadget Title",
+      "tags": ["elektronik"]
+    }
+  },
+  "goldenWhen": "fallback"
+}

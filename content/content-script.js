@@ -17,6 +17,28 @@
   const STORAGE_UI_LOCALE = "thb_uiLocale";
   const STORAGE_ACTIVE_BASKET = "thb_activeBasketId";
   const DEFAULT_BASKET_ID = "default";
+  const THB_NET_RING_MAX = 28;
+  /** @type {{ kind?: string, url?: string, method?: string, capturedAt?: string, bodyText?: string }[]} */
+  const thbNetRing = [];
+
+  window.addEventListener(
+    "message",
+    function thbOnPageMessage(ev) {
+      if (ev.source !== window) return;
+      const d = ev.data;
+      if (
+        !d ||
+        d.source !== "THB_NET_MAIN" ||
+        d.type !== "THB_NET_ENTRY" ||
+        !d.entry
+      ) {
+        return;
+      }
+      thbNetRing.push(d.entry);
+      if (thbNetRing.length > THB_NET_RING_MAX) thbNetRing.shift();
+    },
+    false,
+  );
 
   /** İç sayfa FAB — popup’taki dile göre uyumlar (minimal sözlük). */
   const CS_UI = Object.freeze({
@@ -426,6 +448,90 @@
     };
   }
 
+  /**
+   * FAB tıklaması için LLM’e gönderilecek hafif DOM bağlamı (çoklu ürün sayfaları).
+   * @param {MouseEvent | SubmitEvent | null | undefined} ev
+   */
+  function captureClickContextForLlm(ev) {
+    if (!ev || !(ev.target instanceof Element)) return null;
+    const t = ev.target;
+    function snippet(el, max) {
+      try {
+        const h = el.outerHTML || "";
+        return h.length > max ? h.slice(0, max) + "…" : h;
+      } catch (_e) {
+        return "";
+      }
+    }
+    const ancestors = [];
+    let n = t.parentElement;
+    for (let i = 0; i < 3 && n; i += 1) {
+      ancestors.push(snippet(n, 1800));
+      n = n.parentElement;
+    }
+    return {
+      targetOuterHtml: snippet(t, 4000),
+      ancestorOuterHtmls: ancestors,
+    };
+  }
+
+  /**
+   * Optimistic add: Tier A (+ optional Tier B) + MAIN-world net ring; no full outerHTML.
+   * @param {string} basketId
+   * @param {MouseEvent | SubmitEvent | null | undefined} pointerEvent
+   */
+  function buildOptimisticAddPayload(basketId, pointerEvent) {
+    if (typeof thbBuildTierACapture !== "function") {
+      return {
+        basketId,
+        optimisticSnapshot: null,
+        capture: null,
+        legacyFallback: true,
+      };
+    }
+    const tierA = thbBuildTierACapture(28000, 14000);
+    const netSlice = thbNetRing.slice(-THB_NET_RING_MAX);
+    const tierBHtml =
+      typeof thbTierBNeeded === "function" &&
+      typeof thbBuildBoundedHtmlTierB === "function" &&
+      thbTierBNeeded(tierA, netSlice)
+        ? thbBuildBoundedHtmlTierB(120000)
+        : null;
+    const optimisticSnapshotRaw =
+      typeof thbBuildOptimisticSnapshot === "function"
+        ? thbBuildOptimisticSnapshot(tierA, netSlice)
+        : null;
+    const optimisticSnapshot =
+      optimisticSnapshotRaw && typeof optimisticSnapshotRaw === "object"
+        ? optimisticSnapshotRaw
+        : {
+            title: document.title || "Item",
+            description: "",
+            tags: ["genel"],
+            priceLabel: "",
+            priceAmount: null,
+            currency: "",
+            imageUrl: "",
+            sourceUrl: tierA.url || "",
+          };
+    const entryId = `opt-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    const clickContext =
+      pointerEvent && typeof captureClickContextForLlm === "function"
+        ? captureClickContextForLlm(pointerEvent)
+        : null;
+    return {
+      basketId,
+      optimisticSnapshot: { ...optimisticSnapshot, id: entryId },
+      capture: {
+        tierA,
+        tierBHtml,
+        networkCandidates: netSlice.map((x) => ({ ...x })),
+        ...(clickContext ? { clickContext } : {}),
+      },
+      legacyFallback: false,
+    };
+  }
+
   function buildShadowMarkup() {
     return `
       <style>
@@ -820,9 +926,28 @@
 
     try {
       if (isFab && btn) btn.disabled = true;
-      if (loader) loader.classList.add("active");
 
-      const enriched = await attachActiveBasketId(buildFlexiblePagePayload());
+      const base = await attachActiveBasketId({});
+      const basketId =
+        typeof base.basketId === "string" && base.basketId.trim() !== ""
+          ? base.basketId.trim()
+          : DEFAULT_BASKET_ID;
+      const pack = buildOptimisticAddPayload(
+        basketId,
+        kind === "fab_click" ? evForFabStop : null,
+      );
+      /** @type {Record<string, unknown>} */
+      let enriched;
+      if (pack.legacyFallback || !pack.optimisticSnapshot || !pack.capture) {
+        enriched = await attachActiveBasketId(buildFlexiblePagePayload());
+      } else {
+        enriched = {
+          basketId: pack.basketId,
+          optimisticSnapshot: pack.optimisticSnapshot,
+          capture: pack.capture,
+        };
+      }
+
       const res = await sendAddRequest(enriched);
       if (res === undefined) {
         showToast("error", csT(csPageLocale, "toast_no_response"));
@@ -844,7 +969,6 @@
         e instanceof Error ? e.message : csT(csPageLocale, "toast_conn"),
       );
     } finally {
-      if (loader) loader.classList.remove("active");
       if (isFab && btn) btn.disabled = false;
     }
   }

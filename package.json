@@ -1,0 +1,9 @@
+{
+  "name": "the-huge-basket",
+  "private": true,
+  "description": "Chrome extension + optional LLM API in server/",
+  "scripts": {
+    "start": "npm run start --prefix server",
+    "eval": "npm run eval --prefix server"
+  }
+}

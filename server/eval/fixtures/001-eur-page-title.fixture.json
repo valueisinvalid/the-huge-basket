@@ -1,0 +1,47 @@
+{
+  "id": "001-eur-page-title",
+  "description": "Deterministic without Gemini: heuristic picks pageTitle + EUR from pageText",
+  "request": {
+    "url": "https://eval-thb.example/thb-eval-widget",
+    "pageTitle": "THB Eval — Fake Product",
+    "pageText": "Buy now.\nOur price EUR 49,99 today only.\n",
+    "pageDescription": "A fake catalog line for evaluation fixtures only.",
+    "semanticJsonLdSnippet": "",
+    "candidateImages": ["https://example.com/img.png"],
+    "collectedAt": "2026-01-01T12:00:00.000Z",
+    "basketId": "default",
+    "clientEntryId": "eval-001-eur",
+    "locale": "tr",
+    "tierBHtml": null,
+    "capture": {
+      "tierA": {
+        "url": "https://eval-thb.example/thb-eval-widget",
+        "canonicalUrl": "https://eval-thb.example/thb-eval-widget",
+        "documentTitle": "THB Eval — Fake Product",
+        "lang": "en",
+        "meta": {
+          "ogTitle": "",
+          "ogDescription": "A fake catalog line for evaluation fixtures only.",
+          "metaDescription": "A fake catalog line for evaluation fixtures only."
+        },
+        "jsonLdJoined": "",
+        "jsonLdBlockCount": 0,
+        "hydration": [],
+        "visibleTextSample": "Buy now. Our price EUR 49,99 today only.",
+        "candidateImages": ["https://example.com/img.png"],
+        "collectedAt": "2026-01-01T12:00:00.000Z"
+      },
+      "tierBHtml": null,
+      "networkCandidates": []
+    }
+  },
+  "golden": {
+    "product": {
+      "title": "THB Eval — Fake Product",
+      "currency": "EUR",
+      "priceAmount": 49.99,
+      "tags": ["genel"]
+    }
+  },
+  "goldenWhen": "fallback"
+}
